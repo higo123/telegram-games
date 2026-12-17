@@ -41,7 +41,8 @@ Giữ biến `game_module` trong phạm vi hàm/đối tượng tồn tại su�
 
 Giữ nguyên handler `/start` hiện có. Handler deep-link của game được đăng ký
 ở group `-1`, chỉ lọc `/start s_...`; lệnh `/start` thông thường vẫn đi tới
-handler trợ giúp ở group `0`.
+handler trợ giúp ở group `0`. Callback handler chỉ nhận đúng game short name,
+không chiếm các callback button của tính năng khác.
 
 ## Lưu ý triển khai
 
@@ -55,8 +56,13 @@ handler trợ giúp ở group `0`.
 
 Không xoá `mot_sach_game.py` ngay; giữ làm bản rollback cho đến khi test bot thật thành công.
 
-## Giới hạn kiểm chứng
+## Giới hạn hiện tại
 
-Gói này không chứa toàn bộ dự án bot (các module `bot_config.py`, `storage.py`,
-`baucua_bot.py`, `text_utils.py`, cấu hình triển khai và token). Vì vậy không thể
-khẳng định toàn bộ bot khởi động thành công chỉ từ ba file nguồn đã có.
+- Mỗi `Application` chỉ nên đăng ký một game module vì các game cùng cần xử lý
+  deep-link `/start s_TOKEN_SCORE`. Có thể tái sử dụng module trên nhiều bot độc lập
+  (mỗi bot một `Application` và cấu hình riêng).
+- Điểm do HTML5 client tự gửi vẫn có thể bị sửa trước khi gửi. Token phiên ngăn
+  gửi lại và ràng buộc người chơi, nhưng không chứng minh điểm số là trung thực.
+- Gói này không chứa toàn bộ dự án bot (các module `bot_config.py`, `storage.py`,
+  `baucua_bot.py`, `text_utils.py`, cấu hình triển khai và token).
+  Vì vậy không thể khẳng định toàn bộ bot khởi động thành công chỉ từ module game.
