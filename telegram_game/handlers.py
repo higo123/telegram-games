@@ -5,7 +5,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from telegram import Update
 from telegram.error import BadRequest, TelegramError
 from telegram.ext import (
-    Application, ApplicationHandlerStop, CallbackQueryHandler,
+    Application, ApplicationHandlerStop, BaseHandler,
     CommandHandler, ContextTypes, filters,
 )
 
@@ -21,6 +21,18 @@ def _game_url(base_url: str, token: str, bot_username: str | None) -> str:
     query.update({"t": token, "b": bot_username or ""})
     return urlunsplit((parts.scheme, parts.netloc, parts.path,
                        urlencode(query), parts.fragment))
+
+
+class _GameCallbackHandler(BaseHandler):
+    """Match only Telegram Game callbacks for this module's short name."""
+
+    def __init__(self, callback, short_name: str):
+        super().__init__(callback)
+        self.short_name = short_name
+
+    def check_update(self, update):
+        query = getattr(update, "callback_query", None)
+        return bool(query and query.game_short_name == self.short_name)
 
 
 class TelegramGame:
@@ -120,8 +132,8 @@ class TelegramGame:
 
     def register(self, app: Application, command_group=0,
                  score_group=-1, callback_group=1):
-        # Only /start messages with the game score payload enter this handler.
-        score_filter = filters.Regex(r"^/start(?:@\w+)?\s+s_[A-Fa-f0-9]+_\d+")
+        # Only /start messages carrying a game score payload enter this handler.
+        score_filter = filters.Regex(r"^/start(?:@\w+)?\s+s_[A-Fa-f0-9]+_\d+$")
         app.add_handler(
             CommandHandler("start", self.on_score_start, filters=score_filter),
             group=score_group,
@@ -130,8 +142,11 @@ class TelegramGame:
             CommandHandler(self.config.command, self.cmd_game),
             group=command_group,
         )
-        # Keep this in its own group so unrelated callback handlers in other groups work.
-        app.add_handler(CallbackQueryHandler(self.on_game_callback), group=callback_group)
+        # Do not capture ordinary button callbacks belonging to other bot features.
+        app.add_handler(
+            _GameCallbackHandler(self.on_game_callback, self.config.short_name),
+            group=callback_group,
+        )
         return self
 
 
