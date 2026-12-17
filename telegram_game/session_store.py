@@ -78,7 +78,7 @@ class SQLiteSessionStore:
                 WHERE token IN (
                     SELECT token FROM telegram_game_sessions
                     WHERE instance_id = ?
-                    ORDER BY created_at DESC, token DESC
+                    ORDER BY created_at DESC, rowid DESC
                     LIMIT -1 OFFSET ?
                 )
             """, (instance_id, self.max_sessions))
