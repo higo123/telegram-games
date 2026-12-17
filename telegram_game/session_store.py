@@ -1,6 +1,7 @@
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 
@@ -23,7 +24,7 @@ class SQLiteSessionStore:
         self.db_path = db_path
         self.max_sessions = max_sessions
         self._lock = threading.RLock()
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS telegram_game_sessions (
                     token TEXT PRIMARY KEY,
@@ -49,10 +50,20 @@ class SQLiteSessionStore:
         db.execute("PRAGMA busy_timeout=15000")
         return db
 
+    @contextmanager
+    def _connection(self):
+        """Commit/rollback transaction scope and always release the SQLite connection."""
+        db = self._connect()
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
     def create(self, token, instance_id, user_id, chat_id, message_id,
                inline_message_id, ttl_seconds):
         now = int(time.time())
-        with self._lock, self._connect() as db:
+        with self._lock, self._connection() as db:
             db.execute("DELETE FROM telegram_game_sessions WHERE expires_at < ?", (now,))
             db.execute("""
                 INSERT INTO telegram_game_sessions
@@ -67,14 +78,14 @@ class SQLiteSessionStore:
                 WHERE token IN (
                     SELECT token FROM telegram_game_sessions
                     WHERE instance_id = ?
-                    ORDER BY created_at DESC
+                    ORDER BY created_at DESC, token DESC
                     LIMIT -1 OFFSET ?
                 )
             """, (instance_id, self.max_sessions))
 
     def consume(self, token, instance_id, user_id):
         now = int(time.time())
-        with self._lock, self._connect() as db:
+        with self._lock, self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("""
                 SELECT * FROM telegram_game_sessions
@@ -82,15 +93,15 @@ class SQLiteSessionStore:
                   AND consumed = 0 AND expires_at >= ?
             """, (token, instance_id, user_id, now)).fetchone()
             if row is None:
-                db.commit()
                 return None
+
             changed = db.execute("""
                 UPDATE telegram_game_sessions SET consumed = 1
-                WHERE token = ? AND consumed = 0
-            """, (token,)).rowcount
-            db.commit()
+                WHERE token = ? AND instance_id = ? AND user_id = ? AND consumed = 0
+            """, (token, instance_id, user_id)).rowcount
             if changed != 1:
                 return None
+
             return GameSession(
                 token=row["token"], instance_id=row["instance_id"],
                 user_id=row["user_id"], chat_id=row["chat_id"],
@@ -100,5 +111,5 @@ class SQLiteSessionStore:
             )
 
     def close(self):
-        # Connections are opened per operation; nothing persistent to close.
+        # Connections are opened and closed per operation.
         return None
