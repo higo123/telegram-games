@@ -38,6 +38,12 @@ class SessionStoreTests(unittest.TestCase):
         with patch.object(_session_module.time, "time", return_value=1_061):
             self.assertIsNone(self.store.consume("expired", "game-a", 42))
 
+    def test_session_is_valid_at_exact_expiry_second(self):
+        with patch.object(_session_module.time, "time", return_value=3_000):
+            self.store.create("boundary", "game-a", 42, -100, 7, None, 60)
+        with patch.object(_session_module.time, "time", return_value=3_060):
+            self.assertIsNotNone(self.store.consume("boundary", "game-a", 42))
+
     def test_session_limit_is_applied_per_instance(self):
         limited = SQLiteSessionStore(self.path, max_sessions=2)
         try:
