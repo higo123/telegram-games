@@ -52,10 +52,11 @@ class SessionStoreTests(unittest.TestCase):
                 limited.create("b", "game-a", 2, -100, 2, None, 300)
                 limited.create("c", "game-a", 3, -100, 3, None, 300)
                 limited.create("other", "game-b", 4, -100, 4, None, 300)
-            self.assertIsNone(limited.consume("a", "game-a", 1))
-            self.assertIsNotNone(limited.consume("b", "game-a", 2))
-            self.assertIsNotNone(limited.consume("c", "game-a", 3))
-            self.assertIsNotNone(limited.consume("other", "game-b", 4))
+            with patch.object(_session_module.time, "time", return_value=2_000):
+                self.assertIsNone(limited.consume("a", "game-a", 1))
+                self.assertIsNotNone(limited.consume("b", "game-a", 2))
+                self.assertIsNotNone(limited.consume("c", "game-a", 3))
+                self.assertIsNotNone(limited.consume("other", "game-b", 4))
         finally:
             limited.close()
 
