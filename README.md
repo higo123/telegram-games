@@ -8,7 +8,7 @@ Module Python độc lập để gắn Telegram HTML5 Game vào nhiều bot dùn
 - `telegram_game/`: module dùng chung.
 - `games/mot_sach/`: cấu hình mẫu cho Mọt Sách Chạy Trốn.
 - `examples/`: ví dụ tích hợp.
-- `tests/`: kiểm thử kho lưu phiên.
+- `tests/`: kiểm thử cấu hình và kho lưu phiên.
 - `MIGRATION.md`: hướng dẫn thay module cũ.
 
 ## 2. Cài đặt
@@ -50,11 +50,14 @@ game_module = register_game(
 Giữ biến `game_module` trong phạm vi sống của ứng dụng. Không cần sửa
 `bot_handlers.py` hay các handler quản lý thành viên/tìm sách.
 
-### Nhiều game hoặc nhiều bot
+### Nhiều bot và nhiều game
 
-- Mỗi bot cần token riêng và đăng ký short name riêng trong BotFather.
-- Dùng `instance_id` và `db_path` riêng cho từng game/bot.
-- Mỗi ứng dụng đăng ký module bằng cấu hình tương ứng.
+- Có thể dùng module này trên nhiều bot độc lập; mỗi bot có token, cấu hình
+  `short_name`, `instance_id` và file SQLite riêng.
+- Mỗi `Application` hiện chỉ nên đăng ký **một game module**. Các bot khác nhau
+  chạy các `Application` riêng nên không bị giới hạn này.
+- Handler callback chỉ nhận callback có đúng `game_short_name`, không bắt nhầm
+  callback nút bấm của các tính năng khác.
 - Không dùng chung file SQLite giữa nhiều máy chủ/process nếu chưa có cơ chế
   đồng bộ phù hợp.
 
@@ -65,7 +68,8 @@ Giữ biến `game_module` trong phạm vi sống của ứng dụng. Không c�
 - Phiên được lưu trong SQLite, có thời hạn và ràng buộc với user + instance.
 - `/start s_TOKEN_SCORE`: xác thực phiên, dùng một lần, sau đó gọi
   `set_game_score` để cập nhật bảng xếp hạng Telegram.
-- Phiên hết hạn được dọn khi tạo phiên mới; số phiên được giới hạn.
+- Phiên hết hạn được dọn khi tạo phiên mới; số phiên được giới hạn theo từng instance.
+- Kết nối SQLite được đóng sau mỗi thao tác.
 
 ## 6. Bảo mật điểm số — giới hạn quan trọng
 
@@ -82,5 +86,7 @@ python -m unittest discover -s tests -v
 python -m compileall -q telegram_game games examples
 ```
 
-Kiểm thử trong gói tập trung vào SQLite session store. Chưa thay thế việc chạy
-bot thật với token Telegram và thử game trong một nhóm thật.
+Kiểm thử tự động bao gồm xác thực cấu hình, thời hạn phiên, giới hạn số phiên,
+phạm vi user/instance và chống gửi lại token. CI chạy các kiểm thử này trên
+Python 3.10, 3.11 và 3.12. Kiểm thử tự động không thay thế việc chạy bot thật
+với token Telegram và thử game trong một nhóm thật.
